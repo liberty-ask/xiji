@@ -41,5 +41,11 @@ public class MobileFamilyMemberResponse {
      * 不会上云，休眠标记供其他成员感知数据可见范围）
      */
     private Integer syncEnabled;
+
+    /**
+     * 成员 X25519 公钥（base64）：家庭数据密钥 F 的包裹分发输入。
+     * 公开材料，随成员关系下发，不依赖对方 vaultDoc 的同步可达性
+     */
+    private String publicKey;
 }
 

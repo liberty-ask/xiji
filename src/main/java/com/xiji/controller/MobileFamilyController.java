@@ -156,6 +156,43 @@ public class MobileFamilyController extends BaseController {
     }
 
     /**
+     * 上报成员公钥（客户端每轮同步调用，幂等）
+     * POST /families/public-key
+     *
+     * 公钥随成员关系下发：持有家庭数据密钥 F 的成员拉取成员列表即可
+     * 包裹分发，不再依赖对方 vaultDoc 的增量可达性（其 updated_at 固定
+     * 为 epoch，永远落在已推进游标之前）。只接收公开材料——私钥、数据
+     * 密钥、F 本身永不上传，服务端仍是密文哑仓库。
+     */
+    @PostMapping("/families/public-key")
+    public ResultVo reportPublicKey(@RequestBody Map<String, Object> body, HttpServletRequest httpRequest) {
+        Long userId = getCurrentUserId(httpRequest);
+        if (userId == null) {
+            return ResultVo.error("用户未登录");
+        }
+
+        Object keyObj = body.get("publicKey");
+        if (keyObj == null) {
+            return ResultVo.error("publicKey不能为空");
+        }
+        String publicKey = keyObj.toString().trim();
+        if (publicKey.isEmpty() || publicKey.length() > 64) {
+            return ResultVo.error("publicKey长度不合法");
+        }
+        try {
+            // X25519 公钥固定 32 字节；非法内容直接拒绝，不落库
+            if (Base64.getDecoder().decode(publicKey).length != 32) {
+                return ResultVo.error("publicKey必须为32字节X25519公钥");
+            }
+        } catch (IllegalArgumentException e) {
+            return ResultVo.error("publicKey不是合法base64");
+        }
+
+        boolean success = familyMemberService.updatePublicKeyForAllFamilies(userId, publicKey);
+        return success ? ResultVo.success("更新成功") : ResultVo.error("更新失败");
+    }
+
+    /**
      * 获取家庭成员列表
      * GET /families/members
      */
@@ -210,6 +247,9 @@ public class MobileFamilyController extends BaseController {
                     member.setRole(memberInfo.getRole());
                     // 老数据/未上报行为休眠展示（机制状态明文，仅展示用途）
                     member.setSyncEnabled(memberInfo.getSyncEnabled() != null ? memberInfo.getSyncEnabled() : 0);
+                    // 公钥随成员关系下发：F 包裹分发的输入。老客户端未上报
+                    // 时为 null，调用方回落 vaultDoc 精确探测兜底
+                    member.setPublicKey(memberInfo.getPublicKey());
                 }
 
                 if (user.getAvatar() != null) {

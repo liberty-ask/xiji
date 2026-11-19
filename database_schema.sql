@@ -68,6 +68,7 @@ CREATE TABLE `family_member` (
     `user_id` BIGINT NOT NULL COMMENT '用户ID',
     `role` INT(1) DEFAULT 0 COMMENT '角色：1-管理员，0-普通成员',
     `sync_enabled` INT(1) DEFAULT 0 COMMENT '同步开关投影：1-开启云备份同步，0-休眠（客户端开关切换时上报，仅展示用途）',
+    `public_key` VARCHAR(64) DEFAULT NULL COMMENT '成员X25519公钥（base64，32字节）：公开材料，随成员关系下发，家庭数据密钥F包裹分发的输入',
     `created_by` BIGINT DEFAULT NULL COMMENT '创建人ID',
     `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `updated_by` BIGINT DEFAULT NULL COMMENT '修改人ID',
@@ -155,3 +156,11 @@ CREATE TABLE `sync_records` (
 -- ALTER TABLE `transactions` ADD CONSTRAINT `fk_transactions_family` FOREIGN KEY (`family_id`) REFERENCES `family` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 -- ALTER TABLE `transactions` ADD CONSTRAINT `fk_transactions_category` FOREIGN KEY (`category_id`) REFERENCES `category` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 -- ALTER TABLE `user` ADD CONSTRAINT `fk_user_current_family` FOREIGN KEY (`current_family_id`) REFERENCES `family` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- ============================================
+-- 存量库升级脚本（新建库无需执行：上方 CREATE TABLE 已包含该列）
+-- 成员公钥随成员关系下发：家庭数据密钥 F 的包裹分发不再依赖
+-- 对方 vaultDoc 的增量可达性（其 updated_at 固定为 epoch）。
+-- 服务端仅存公开材料，私钥 / 数据密钥 / F 永不上传。
+-- ============================================
+-- ALTER TABLE `family_member` ADD COLUMN `public_key` VARCHAR(64) DEFAULT NULL COMMENT '成员X25519公钥（base64，32字节）：公开材料，随成员关系下发，家庭数据密钥F包裹分发的输入' AFTER `sync_enabled`;

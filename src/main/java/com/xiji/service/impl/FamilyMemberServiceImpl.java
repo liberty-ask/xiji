@@ -99,6 +99,24 @@ public class FamilyMemberServiceImpl extends ServiceImpl<FamilyMemberMapper, Fam
         return success;
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean updatePublicKeyForAllFamilies(Long userId, String publicKey) {
+        // 公钥是账号级材料（同一把 X25519 公钥跨家庭复用），一次更新该
+        // 用户全部成员行；新批准入伙的行在下一轮客户端上报时补齐
+        LambdaQueryWrapper<FamilyMember> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(FamilyMember::getUserId, userId);
+        FamilyMember update = new FamilyMember();
+        update.setPublicKey(publicKey);
+        boolean success = update(update, queryWrapper);
+        if (success) {
+            log.info("成员公钥已更新，userId={}，length={}", userId, publicKey.length());
+        } else {
+            log.warn("成员公钥更新失败，userId={}", userId);
+        }
+        return success;
+    }
+
     /** 家庭成员定位条件：familyId + userId（成员关系唯一键） */
     private LambdaQueryWrapper<FamilyMember> familyMemberQuery(Long familyId, Long userId) {
         LambdaQueryWrapper<FamilyMember> queryWrapper = new LambdaQueryWrapper<>();

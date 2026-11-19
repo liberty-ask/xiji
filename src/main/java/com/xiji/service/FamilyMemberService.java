@@ -58,5 +58,14 @@ public interface FamilyMemberService extends IService<FamilyMember> {
      * @return 是否成功
      */
     boolean updateSyncEnabledForAllFamilies(Long userId, Integer syncEnabled);
+
+    /**
+     * 更新用户在全部家庭的成员公钥（公钥是账号级材料，随成员关系下发；
+     * 客户端每轮同步上报，幂等）
+     * @param userId 用户ID
+     * @param publicKey X25519 公钥 base64（32 字节）
+     * @return 是否成功
+     */
+    boolean updatePublicKeyForAllFamilies(Long userId, String publicKey);
 }
 
