@@ -92,6 +92,19 @@ public class FamilyApplicationServiceImpl extends ServiceImpl<FamilyApplicationM
         // 如果批准，将用户加入家庭
         if (success && status == 1) {
             familyMemberService.addMemberToFamily(application.getFamilyId(), application.getUserId(), 0);
+            // 入伙即切到该家庭：客户端同步/拉取都以 current_family_id 为
+            // 家庭维度，不切换会让新成员一直拉自己的个人家庭（空库），
+            // 看起来像「加入了家庭但看不到任何数据」
+            User applicant = userService.getById(application.getUserId());
+            if (applicant != null &&
+                    !application.getFamilyId().equals(applicant.getCurrentFamilyId())) {
+                User update = new User();
+                update.setId(applicant.getId());
+                update.setCurrentFamilyId(application.getFamilyId());
+                userService.updateById(update);
+                log.info("入伙后切换当前家庭，userId={}，familyId={}",
+                        application.getUserId(), application.getFamilyId());
+            }
             log.info("批准加入家庭，familyId={}，userId={}，applicationId={}", application.getFamilyId(), application.getUserId(), applicationId);
         } else if (success && status == 2) {
             log.info("拒绝加入家庭，familyId={}，userId={}，applicationId={}", application.getFamilyId(), application.getUserId(), applicationId);
