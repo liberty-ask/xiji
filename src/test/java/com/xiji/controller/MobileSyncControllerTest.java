@@ -1,5 +1,6 @@
 package com.xiji.controller;
 
+import com.xiji.config.exception.GlobalExceptionHandler;
 import com.xiji.entity.dto.response.SyncPullRecord;
 import com.xiji.entity.dto.response.SyncPullResponse;
 import com.xiji.entity.dto.response.SyncPushItemResult;
@@ -47,7 +48,9 @@ class MobileSyncControllerTest {
     @BeforeEach
     void setUp() {
         MobileSyncController controller = new MobileSyncController(syncRecordService, familyMemberService);
-        mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
     }
 
     private static final String PUSH_BODY =
@@ -121,6 +124,38 @@ class MobileSyncControllerTest {
                         .content(PUSH_BODY))
                 .andExpect(jsonPath("$.code").value(500))
                 .andExpect(jsonPath("$.message").value("用户未登录"));
+
+        verify(syncRecordService, never()).push(anyLong(), anyList());
+    }
+
+    @Test
+    void push_oversizedNonce_rejectedBeforeService() throws Exception {
+        String body = "{\"familyId\":\"1\",\"records\":[{"
+                + "\"id\":\"r1\",\"version\":1,\"updatedAt\":1000,\"deleted\":0,"
+                + "\"nonce\":\"" + "A".repeat(65) + "\",\"ciphertext\":\"BAUG\"}]}";
+
+        mockMvc.perform(post("/api/v1/sync/push")
+                        .requestAttr("userId", 7L)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(jsonPath("$.code").value(500))
+                .andExpect(jsonPath("$.message").value("nonce长度不能超过64"));
+
+        verify(syncRecordService, never()).push(anyLong(), anyList());
+    }
+
+    @Test
+    void push_oversizedCiphertext_rejectedBeforeService() throws Exception {
+        String body = "{\"familyId\":\"1\",\"records\":[{"
+                + "\"id\":\"r1\",\"version\":1,\"updatedAt\":1000,\"deleted\":0,"
+                + "\"nonce\":\"AQID\",\"ciphertext\":\"" + "A".repeat(65537) + "\"}]}";
+
+        mockMvc.perform(post("/api/v1/sync/push")
+                        .requestAttr("userId", 7L)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(jsonPath("$.code").value(500))
+                .andExpect(jsonPath("$.message").value("密文长度不能超过65536"));
 
         verify(syncRecordService, never()).push(anyLong(), anyList());
     }

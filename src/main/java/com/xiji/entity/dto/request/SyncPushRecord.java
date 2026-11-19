@@ -50,11 +50,13 @@ public class SyncPushRecord {
      * AES-GCM nonce（base64编码）
      */
     @NotBlank(message = "nonce不能为空")
+    @Size(max = 64, message = "nonce长度不能超过64")
     private String nonce;
 
     /**
      * 业务密文（base64编码，含record_type+业务JSON）
      */
     @NotBlank(message = "密文不能为空")
+    @Size(max = 65536, message = "密文长度不能超过65536")
     private String ciphertext;
 }

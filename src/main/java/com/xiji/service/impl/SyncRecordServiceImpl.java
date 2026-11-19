@@ -19,7 +19,12 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 端到端加密同步记录服务实现
@@ -35,81 +40,186 @@ public class SyncRecordServiceImpl extends ServiceImpl<SyncRecordMapper, SyncRec
     private static final int DEFAULT_PULL_LIMIT = 200;
     private static final int MAX_PULL_LIMIT = 2000;
 
+    /**
+     * 单次批量写入的批大小：显式指定，不依赖 MyBatis-Plus 默认的 1000。
+     * 取 500 与单次请求 500 条上限对齐——一次 push 的插入/更新各自最多一次
+     * flush，同时把单条 SQL 的体量约束在同一量级。
+     */
+    private static final int BATCH_WRITE_SIZE = 500;
+
+    /**
+     * push 事务超时（秒）
+     */
+    private static final int PUSH_TIMEOUT_SECONDS = 30;
+
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, timeout = PUSH_TIMEOUT_SECONDS)
     public SyncPushResponse push(Long familyId, List<SyncPushRecord> records) {
-        List<SyncPushItemResult> results = new ArrayList<>(records.size());
-        for (SyncPushRecord record : records) {
-            results.add(pushOne(familyId, record));
+        // 1. 先逐条 base64 解码构造实体；解码失败只拒绝该条，不影响其他条
+        SyncRecord[] incoming = new SyncRecord[records.size()];
+        Set<String> ids = new LinkedHashSet<>();
+        for (int i = 0; i < records.size(); i++) {
+            SyncPushRecord item = records.get(i);
+            try {
+                incoming[i] = toEntity(familyId, item);
+                ids.add(item.getId());
+            } catch (IllegalArgumentException e) {
+                log.warn("同步记录base64解码失败，familyId={}，id={}", familyId, item.getId());
+            }
+        }
+
+        // 2. 一次批量查询存量记录，只取 LWW 判定所需字段
+        // 注意：不能附加 familyId 条件——跨家庭同 ID 记录必须能被查出来并拒绝，
+        // 否则会被误判为新记录而插入，撞主键导致整批失败
+        Map<String, SyncRecord> existingById = new HashMap<>();
+        if (!ids.isEmpty()) {
+            LambdaQueryWrapper<SyncRecord> wrapper = new LambdaQueryWrapper<>();
+            wrapper.select(SyncRecord::getId, SyncRecord::getFamilyId,
+                            SyncRecord::getVersion, SyncRecord::getUpdatedAt)
+                    .in(SyncRecord::getId, ids);
+            for (SyncRecord existing : list(wrapper)) {
+                existingById.put(existing.getId(), existing);
+            }
+        }
+
+        // 3. 内存 LWW 判定，按入参顺序逐条裁决；
+        // 同一批内出现重复 ID 时以先到记录的裁决结果为基线，等价于旧实现逐条落库后再读回
+        SyncPushItemResult[] results = new SyncPushItemResult[records.size()];
+        Map<String, PendingWrite> pendingById = new LinkedHashMap<>();
+        for (int i = 0; i < records.size(); i++) {
+            SyncPushRecord item = records.get(i);
+            SyncPushItemResult result = new SyncPushItemResult(item.getId(), false);
+            results[i] = result;
+            SyncRecord entity = incoming[i];
+            if (entity == null) {
+                continue;
+            }
+
+            String id = item.getId();
+            PendingWrite pending = pendingById.get(id);
+            SyncRecord baseline = pending == null ? existingById.get(id) : pending.entity;
+
+            if (baseline == null) {
+                // 服务端不存在该记录：待插入
+                if (pending == null) {
+                    pending = new PendingWrite(entity, true);
+                    pendingById.put(id, pending);
+                } else {
+                    pending.entity = entity;
+                }
+                pending.acceptedIndexes.add(i);
+                result.setAccepted(true);
+                continue;
+            }
+
+            if (!familyId.equals(baseline.getFamilyId())) {
+                // 同 ID 记录归属其他家庭，拒绝跨家庭覆盖
+                log.warn("同步记录家庭不匹配，id={}，recordFamily={}，pushFamily={}",
+                        id, baseline.getFamilyId(), familyId);
+                continue;
+            }
+
+            int versionCompare = Long.compare(entity.getVersion(), baseline.getVersion());
+            if (versionCompare == 0) {
+                int timeCompare = Long.compare(item.getUpdatedAt(), toMillis(baseline.getUpdatedAt()));
+                if (timeCompare == 0) {
+                    // 幂等重复推送：同version同updated_at，视为已同步成功
+                    result.setAccepted(true);
+                    continue;
+                }
+                if (timeCompare < 0) {
+                    // 服务端记录更新，LWW拒绝覆盖
+                    continue;
+                }
+            } else if (versionCompare < 0) {
+                // 服务端版本更高，LWW拒绝覆盖
+                continue;
+            }
+
+            // 远端版本更高，或同版本且 updated_at 更新：待更新
+            if (pending == null) {
+                pending = new PendingWrite(entity, false);
+                pendingById.put(id, pending);
+            } else {
+                pending.entity = entity;
+            }
+            pending.acceptedIndexes.add(i);
+            result.setAccepted(true);
+        }
+
+        // 4. 批量落库：插入/更新各一次批量请求；某一批失败只回退该批结果，不影响另一批
+        List<SyncRecord> toInsert = new ArrayList<>();
+        List<SyncRecord> toUpdate = new ArrayList<>();
+        for (PendingWrite pending : pendingById.values()) {
+            if (pending.insert) {
+                toInsert.add(pending.entity);
+            } else {
+                toUpdate.add(pending.entity);
+            }
+        }
+        if (!toInsert.isEmpty()) {
+            try {
+                if (!saveBatch(toInsert, BATCH_WRITE_SIZE)) {
+                    log.error("同步记录批量插入失败，familyId={}，{}",
+                            familyId, batchRange(toInsert));
+                    reject(pendingById, results, true);
+                }
+            } catch (RuntimeException e) {
+                log.error("同步记录批量插入异常，familyId={}，{}",
+                        familyId, batchRange(toInsert), e);
+                throw e;
+            }
+        }
+        if (!toUpdate.isEmpty()) {
+            try {
+                if (!updateBatchById(toUpdate, BATCH_WRITE_SIZE)) {
+                    log.error("同步记录批量更新失败，familyId={}，{}",
+                            familyId, batchRange(toUpdate));
+                    reject(pendingById, results, false);
+                }
+            } catch (RuntimeException e) {
+                log.error("同步记录批量更新异常，familyId={}，{}",
+                        familyId, batchRange(toUpdate), e);
+                throw e;
+            }
         }
 
         SyncPushResponse response = new SyncPushResponse();
         response.setTotal(records.size());
-        long acceptedCount = results.stream().filter(SyncPushItemResult::isAccepted).count();
-        response.setAccepted((int) acceptedCount);
-        response.setRejected(records.size() - (int) acceptedCount);
-        response.setResults(results);
+        int acceptedCount = 0;
+        for (SyncPushItemResult result : results) {
+            if (result.isAccepted()) {
+                acceptedCount++;
+            }
+        }
+        response.setAccepted(acceptedCount);
+        response.setRejected(records.size() - acceptedCount);
+        response.setResults(List.of(results));
         return response;
     }
 
     /**
-     * 单条推送：按 id 幂等 upsert + LWW 仲裁
+     * 批量写入日志的区间描述：失败时用于定位涉及的 ID 范围与条数
      */
-    private SyncPushItemResult pushOne(Long familyId, SyncPushRecord item) {
-        SyncPushItemResult result = new SyncPushItemResult();
-        result.setId(item.getId());
-        result.setAccepted(false);
+    private static String batchRange(List<SyncRecord> batch) {
+        return "firstId=" + batch.get(0).getId()
+                + "，lastId=" + batch.get(batch.size() - 1).getId()
+                + "，count=" + batch.size();
+    }
 
-        SyncRecord incoming;
-        try {
-            incoming = toEntity(familyId, item);
-        } catch (IllegalArgumentException e) {
-            log.warn("同步记录base64解码失败，familyId={}，id={}", familyId, item.getId());
-            return result;
-        }
-
-        SyncRecord existing = getById(item.getId());
-        if (existing != null && !familyId.equals(existing.getFamilyId())) {
-            // 同 ID 记录归属其他家庭，拒绝跨家庭覆盖
-            log.warn("同步记录家庭不匹配，id={}，recordFamily={}，pushFamily={}",
-                    item.getId(), existing.getFamilyId(), familyId);
-            return result;
-        }
-
-        if (existing == null) {
-            boolean ok = save(incoming);
-            if (!ok) {
-                log.error("同步记录插入失败，familyId={}，id={}", familyId, item.getId());
-                return result;
+    /**
+     * 批量写入失败时，仅把该批涉及记录的结果回退为拒绝
+     */
+    private void reject(Map<String, PendingWrite> pendingById, SyncPushItemResult[] results,
+                        boolean insert) {
+        for (PendingWrite pending : pendingById.values()) {
+            if (pending.insert != insert) {
+                continue;
             }
-            result.setAccepted(true);
-            return result;
-        }
-
-        int versionCompare = Long.compare(incoming.getVersion(), existing.getVersion());
-        if (versionCompare == 0) {
-            int timeCompare = Long.compare(item.getUpdatedAt(), toMillis(existing.getUpdatedAt()));
-            if (timeCompare == 0) {
-                // 幂等重复推送：同version同updated_at，视为已同步成功
-                result.setAccepted(true);
-                return result;
+            for (int index : pending.acceptedIndexes) {
+                results[index].setAccepted(false);
             }
-            if (timeCompare < 0) {
-                // 服务端记录更新，LWW拒绝覆盖
-                return result;
-            }
-        } else if (versionCompare < 0) {
-            // 服务端版本更高，LWW拒绝覆盖
-            return result;
         }
-
-        boolean ok = updateById(incoming);
-        if (!ok) {
-            log.error("同步记录更新失败，familyId={}，id={}", familyId, item.getId());
-            return result;
-        }
-        result.setAccepted(true);
-        return result;
     }
 
     @Override
@@ -194,5 +304,31 @@ public class SyncRecordServiceImpl extends ServiceImpl<SyncRecordMapper, SyncRec
 
     private static Long toMillis(LocalDateTime updatedAt) {
         return updatedAt.toInstant(ZoneOffset.UTC).toEpochMilli();
+    }
+
+    /**
+     * 单个记录 ID 的待写入状态：批量落库前同一 ID 的多次裁决合并为一次写入
+     */
+    private static final class PendingWrite {
+
+        /**
+         * 待写入实体（同批重复 ID 时保留最终胜出内容）
+         */
+        private SyncRecord entity;
+
+        /**
+         * true-待插入，false-待更新
+         */
+        private final boolean insert;
+
+        /**
+         * 该写入覆盖的入参下标（批量失败时用于回退结果）
+         */
+        private final List<Integer> acceptedIndexes = new ArrayList<>();
+
+        private PendingWrite(SyncRecord entity, boolean insert) {
+            this.entity = entity;
+            this.insert = insert;
+        }
     }
 }
