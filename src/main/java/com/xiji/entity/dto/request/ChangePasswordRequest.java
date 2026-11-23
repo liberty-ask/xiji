@@ -11,10 +11,10 @@ import lombok.Data;
 @Data
 public class ChangePasswordRequest {
     
-    @NotBlank(message = "旧密码不能为空")
+    @NotBlank(message = "{validation.oldPassword.required}")
     private String oldPassword;
     
-    @NotBlank(message = "新密码不能为空")
-    @Size(min = 6, max = 50, message = "新密码长度必须在6-50位之间")
+    @NotBlank(message = "{validation.newPassword.required}")
+    @Size(min = 6, max = 50, message = "{validation.newPassword.length}")
     private String newPassword;
 }

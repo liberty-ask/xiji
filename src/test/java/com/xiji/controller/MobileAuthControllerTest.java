@@ -10,6 +10,7 @@ import com.xiji.service.UserService;
 import com.xiji.utils.JwtUtils;
 import com.xiji.utils.LoginAttemptUtils;
 import com.xiji.utils.PasswordUtils;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,8 +20,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.http.MediaType;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.util.Locale;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -61,9 +65,16 @@ class MobileAuthControllerTest {
 
     @BeforeEach
     void setUp() {
+        // 文案按请求语言解析，单测固定为简中
+        LocaleContextHolder.setLocale(Locale.SIMPLIFIED_CHINESE);
         MobileAuthController controller = new MobileAuthController(
                 userService, smsService, familyService, familyMemberService, loginAttemptUtils, refreshTokenService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+    }
+
+    @AfterEach
+    void cleanUp() {
+        LocaleContextHolder.resetLocaleContext();
     }
 
     private User mockUser() {
@@ -102,6 +113,7 @@ class MobileAuthControllerTest {
         when(refreshTokenService.validate("old-rt")).thenReturn(null);
 
         mockMvc.perform(post("/api/v1/auth/refresh")
+                        .locale(Locale.SIMPLIFIED_CHINESE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\":\"old-rt\"}"))
                 .andExpect(status().isUnauthorized())
@@ -113,6 +125,7 @@ class MobileAuthControllerTest {
     void refresh_noRefreshToken_returns401WithDistinguishableMessage() throws Exception {
         // 无refresh token的会话
         mockMvc.perform(post("/api/v1/auth/refresh")
+                        .locale(Locale.SIMPLIFIED_CHINESE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isUnauthorized())

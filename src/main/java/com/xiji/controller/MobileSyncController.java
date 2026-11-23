@@ -1,5 +1,6 @@
 package com.xiji.controller;
 
+import com.xiji.common.i18n.MsgUtils;
 import com.xiji.common.response.ResultVo;
 import com.xiji.entity.dto.request.SyncPushRequest;
 import com.xiji.service.FamilyMemberService;
@@ -33,10 +34,10 @@ public class MobileSyncController extends BaseController {
     public ResultVo push(@Valid @RequestBody SyncPushRequest request, HttpServletRequest httpRequest) {
         Long userId = getCurrentUserId(httpRequest);
         if (userId == null) {
-            return ResultVo.error("用户未登录");
+            return ResultVo.error(MsgUtils.get("common.user.not.login"));
         }
         if (!familyMemberService.isMemberOfFamily(request.getFamilyId(), userId)) {
-            return ResultVo.error("无该家庭的访问权限");
+            return ResultVo.error(MsgUtils.get("sync.family.no.access"));
         }
         return ResultVo.success(syncRecordService.push(request.getFamilyId(), request.getRecords()));
     }
@@ -57,10 +58,10 @@ public class MobileSyncController extends BaseController {
                          HttpServletRequest httpRequest) {
         Long userId = getCurrentUserId(httpRequest);
         if (userId == null) {
-            return ResultVo.error("用户未登录");
+            return ResultVo.error(MsgUtils.get("common.user.not.login"));
         }
         if (!familyMemberService.isMemberOfFamily(familyId, userId)) {
-            return ResultVo.error("无该家庭的访问权限");
+            return ResultVo.error(MsgUtils.get("sync.family.no.access"));
         }
         return ResultVo.success(syncRecordService.pull(familyId, cursorTime, cursorId, limit, recordId));
     }

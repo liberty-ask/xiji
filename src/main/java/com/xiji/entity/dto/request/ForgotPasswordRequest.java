@@ -12,13 +12,13 @@ import lombok.Data;
 @Data
 public class ForgotPasswordRequest {
     
-    @NotBlank(message = "手机号不能为空")
+    @NotBlank(message = "{validation.phone.required}")
     private String phone;
     
-    @NotBlank(message = "验证码不能为空")
+    @NotBlank(message = "{validation.code.required}")
     private String code;
     
-    @NotBlank(message = "新密码不能为空")
-    @Size(min = 6, max = 50, message = "新密码长度必须在6-50位之间")
+    @NotBlank(message = "{validation.newPassword.required}")
+    @Size(min = 6, max = 50, message = "{validation.newPassword.length}")
     private String newPassword;
 }

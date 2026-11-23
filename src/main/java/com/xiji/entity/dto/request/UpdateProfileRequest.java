@@ -10,7 +10,7 @@ import lombok.Data;
 @Data
 public class UpdateProfileRequest {
     
-    @Size(max = 50, message = "昵称长度不能超过50个字符")
+    @Size(max = 50, message = "{validation.nickname.max.length}")
     private String nickname;
     
     private String avatar;

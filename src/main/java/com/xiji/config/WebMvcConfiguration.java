@@ -1,6 +1,10 @@
 package com.xiji.config;
 
+import com.xiji.filter.LocaleFilter;
+import com.xiji.filter.LoginCheckFilter;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -12,6 +16,30 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 @Slf4j
 public class WebMvcConfiguration implements WebMvcConfigurer {
+
+    /**
+     * 语言过滤器：最高优先级，先于LoginCheckFilter执行，写入请求语言
+     */
+    @Bean
+    public FilterRegistrationBean<LocaleFilter> localeFilterRegistration() {
+        FilterRegistrationBean<LocaleFilter> registration = new FilterRegistrationBean<>(new LocaleFilter());
+        registration.setName("LocaleFilter");
+        registration.addUrlPatterns("/*");
+        registration.setOrder(0);
+        return registration;
+    }
+
+    /**
+     * 登录检查过滤器：显式注册（order=10），替代原@WebFilter的未定义顺序
+     */
+    @Bean
+    public FilterRegistrationBean<LoginCheckFilter> loginCheckFilterRegistration() {
+        FilterRegistrationBean<LoginCheckFilter> registration = new FilterRegistrationBean<>(new LoginCheckFilter());
+        registration.setName("LoginCheckFilter");
+        registration.addUrlPatterns("/*");
+        registration.setOrder(10);
+        return registration;
+    }
 
     /**
      * 设置静态资源映射

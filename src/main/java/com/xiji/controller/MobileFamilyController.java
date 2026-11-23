@@ -4,6 +4,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.xiji.common.annotation.CheckPermission;
 import com.xiji.common.annotation.OperationLog;
+import com.xiji.common.i18n.MsgUtils;
 import com.xiji.common.response.ResultVo;
 import com.xiji.entity.domain.Family;
 import com.xiji.entity.domain.FamilyApplication;
@@ -61,7 +62,7 @@ public class MobileFamilyController extends BaseController {
     public ResultVo getUserFamilies(HttpServletRequest request) {
         Long userId = getCurrentUserId(request);
         if (userId == null) {
-            return ResultVo.error("用户未登录");
+            return ResultVo.error(MsgUtils.get("common.user.not.login"));
         }
 
         // 获取用户的所有家庭ID
@@ -102,33 +103,33 @@ public class MobileFamilyController extends BaseController {
     public ResultVo switchFamily(@RequestBody SwitchFamilyRequest request, HttpServletRequest httpRequest) {
         Long userId = getCurrentUserId(httpRequest);
         if (userId == null) {
-            return ResultVo.error("用户未登录");
+            return ResultVo.error(MsgUtils.get("common.user.not.login"));
         }
 
         if (request.getFamilyId() == null) {
-            return ResultVo.error("家庭ID不能为空");
+            return ResultVo.error(MsgUtils.get("family.id.required"));
         }
 
         Long familyId = request.getFamilyId();
 
         // 检查用户是否属于该家庭
         if (!familyMemberService.isMemberOfFamily(familyId, userId)) {
-            return ResultVo.error("您不属于该家庭");
+            return ResultVo.error(MsgUtils.get("family.not.member"));
         }
 
         // 更新当前选择的家庭
         User user = userService.getById(userId);
         if (user == null) {
-            return ResultVo.error("用户不存在");
+            return ResultVo.error(MsgUtils.get("common.user.not.exist"));
         }
 
         user.setCurrentFamilyId(familyId);
         // 更新时间由MyBatis-Plus自动填充
 
         if (userService.updateById(user)) {
-            return ResultVo.success("切换成功");
+            return ResultVo.success(MsgUtils.get("family.switch.success"));
         } else {
-            return ResultVo.error("切换失败");
+            return ResultVo.error(MsgUtils.get("family.switch.failed"));
         }
     }
 
@@ -142,17 +143,17 @@ public class MobileFamilyController extends BaseController {
     public ResultVo reportSyncStatus(@RequestBody Map<String, Object> body, HttpServletRequest httpRequest) {
         Long userId = getCurrentUserId(httpRequest);
         if (userId == null) {
-            return ResultVo.error("用户未登录");
+            return ResultVo.error(MsgUtils.get("common.user.not.login"));
         }
 
         Object enabledObj = body.get("enabled");
         if (enabledObj == null) {
-            return ResultVo.error("enabled不能为空");
+            return ResultVo.error(MsgUtils.get("family.enabled.required"));
         }
         Integer syncEnabled = Boolean.TRUE.equals(enabledObj) ? 1 : 0;
 
         boolean success = familyMemberService.updateSyncEnabledForAllFamilies(userId, syncEnabled);
-        return success ? ResultVo.success("更新成功") : ResultVo.error("更新失败");
+        return success ? ResultVo.success(MsgUtils.get("common.update.success")) : ResultVo.error(MsgUtils.get("common.update.failed"));
     }
 
     /**
@@ -168,28 +169,28 @@ public class MobileFamilyController extends BaseController {
     public ResultVo reportPublicKey(@RequestBody Map<String, Object> body, HttpServletRequest httpRequest) {
         Long userId = getCurrentUserId(httpRequest);
         if (userId == null) {
-            return ResultVo.error("用户未登录");
+            return ResultVo.error(MsgUtils.get("common.user.not.login"));
         }
 
         Object keyObj = body.get("publicKey");
         if (keyObj == null) {
-            return ResultVo.error("publicKey不能为空");
+            return ResultVo.error(MsgUtils.get("family.publicKey.required"));
         }
         String publicKey = keyObj.toString().trim();
         if (publicKey.isEmpty() || publicKey.length() > 64) {
-            return ResultVo.error("publicKey长度不合法");
+            return ResultVo.error(MsgUtils.get("family.publicKey.invalid.length"));
         }
         try {
             // X25519 公钥固定 32 字节；非法内容直接拒绝，不落库
             if (Base64.getDecoder().decode(publicKey).length != 32) {
-                return ResultVo.error("publicKey必须为32字节X25519公钥");
+                return ResultVo.error(MsgUtils.get("family.publicKey.invalid.size"));
             }
         } catch (IllegalArgumentException e) {
-            return ResultVo.error("publicKey不是合法base64");
+            return ResultVo.error(MsgUtils.get("family.publicKey.invalid.format"));
         }
 
         boolean success = familyMemberService.updatePublicKeyForAllFamilies(userId, publicKey);
-        return success ? ResultVo.success("更新成功") : ResultVo.error("更新失败");
+        return success ? ResultVo.success(MsgUtils.get("common.update.success")) : ResultVo.error(MsgUtils.get("common.update.failed"));
     }
 
     /**
@@ -200,17 +201,17 @@ public class MobileFamilyController extends BaseController {
     public ResultVo getFamilyMembers(HttpServletRequest request) {
         Long userId = getCurrentUserId(request);
         if (userId == null) {
-            return ResultVo.error("用户未登录");
+            return ResultVo.error(MsgUtils.get("common.user.not.login"));
         }
 
         // 获取当前选择的家庭ID
         User currentUser = userService.getById(userId);
         if (currentUser == null) {
-            return ResultVo.error("用户不存在");
+            return ResultVo.error(MsgUtils.get("common.user.not.exist"));
         }
         
         if (currentUser.getCurrentFamilyId() == null) {
-            return ResultVo.error("请先选择家庭");
+            return ResultVo.error(MsgUtils.get("family.no.family.selected"));
         }
 
         // 根据家庭ID查询所有成员（通过family_member表）
@@ -271,7 +272,7 @@ public class MobileFamilyController extends BaseController {
     public ResultVo getPendingApplications(HttpServletRequest request) {
         Long userId = getCurrentUserId(request);
         if (userId == null) {
-            return ResultVo.error("用户未登录");
+            return ResultVo.error(MsgUtils.get("common.user.not.login"));
         }
 
         // 获取当前选择的家庭ID
@@ -283,7 +284,7 @@ public class MobileFamilyController extends BaseController {
         // 检查是否为家庭管理员
         Integer role = familyMemberService.getMemberRole(currentUser.getCurrentFamilyId(), userId);
         if (role == null || role != 1) {
-            return ResultVo.error("只有家庭管理员可以查看申请");
+            return ResultVo.error(MsgUtils.get("family.only.admin.view.applications"));
         }
 
         // 查询待审核申请
@@ -330,35 +331,35 @@ public class MobileFamilyController extends BaseController {
         String action = request.getAction();
         
         if (ObjectUtil.isEmpty(id)) {
-            return ResultVo.error("申请ID不能为空");
+            return ResultVo.error(MsgUtils.get("family.application.id.required"));
         }
         if (StringUtils.isEmpty(action)) {
-            return ResultVo.error("操作类型不能为空");
+            return ResultVo.error(MsgUtils.get("validation.action.required"));
         }
         if (!"approve".equals(action) && !"reject".equals(action)) {
-            return ResultVo.error("操作类型不正确，应为approve或reject");
+            return ResultVo.error(MsgUtils.get("validation.action.pattern"));
         }
 
         // 检查权限：只有家庭管理员可以处理申请
         Long userId = getCurrentUserId(httpRequest);
         if (userId == null) {
-            return ResultVo.error("用户未登录");
+            return ResultVo.error(MsgUtils.get("common.user.not.login"));
         }
         
         FamilyApplication application = familyApplicationService.getById(id);
         if (application == null) {
-            return ResultVo.error("申请不存在");
+            return ResultVo.error(MsgUtils.get("family.application.not.exist"));
         }
         
         // 验证是否为该家庭的管理员
         User currentUser = userService.getById(userId);
         if (currentUser == null) {
-            return ResultVo.error("用户不存在");
+            return ResultVo.error(MsgUtils.get("common.user.not.exist"));
         }
         
         Integer role = familyMemberService.getMemberRole(application.getFamilyId(), userId);
         if (role == null || role != 1) {
-            return ResultVo.error("只有家庭管理员可以处理申请");
+            return ResultVo.error(MsgUtils.get("family.only.admin.process.application"));
         }
 
         // 处理申请
@@ -366,9 +367,9 @@ public class MobileFamilyController extends BaseController {
         boolean success = familyApplicationService.processApplication(id, status);
         
         if (success) {
-            return ResultVo.success("操作成功");
+            return ResultVo.success(MsgUtils.get("common.operation.success"));
         } else {
-            return ResultVo.error("操作失败");
+            return ResultVo.error(MsgUtils.get("common.operation.failed"));
         }
     }
 
@@ -380,12 +381,12 @@ public class MobileFamilyController extends BaseController {
     public ResultVo getProfile(HttpServletRequest request) {
         Long userId = getCurrentUserId(request);
         if (userId == null) {
-            return ResultVo.error("用户未登录");
+            return ResultVo.error(MsgUtils.get("common.user.not.login"));
         }
 
         User user = userService.getById(userId);
         if (user == null) {
-            return ResultVo.error("用户不存在");
+            return ResultVo.error(MsgUtils.get("common.user.not.exist"));
         }
 
         MobileProfileResponse response = new MobileProfileResponse();
@@ -429,27 +430,27 @@ public class MobileFamilyController extends BaseController {
     public ResultVo changePassword(@Valid @RequestBody ChangePasswordRequest request, HttpServletRequest httpRequest) {
         Long userId = getCurrentUserId(httpRequest);
         if (userId == null) {
-            return ResultVo.error("用户未登录");
+            return ResultVo.error(MsgUtils.get("common.user.not.login"));
         }
 
         String oldPassword = request.getOldPassword();
         String newPassword = request.getNewPassword();
 
         if (StringUtils.isEmpty(oldPassword)) {
-            return ResultVo.error("旧密码不能为空");
+            return ResultVo.error(MsgUtils.get("user.old.password.required"));
         }
         if (StringUtils.isEmpty(newPassword)) {
-            return ResultVo.error("新密码不能为空");
+            return ResultVo.error(MsgUtils.get("user.new.password.required"));
         }
 
         User user = userService.getById(userId);
         if (user == null) {
-            return ResultVo.error("用户不存在");
+            return ResultVo.error(MsgUtils.get("common.user.not.exist"));
         }
 
         // 验证旧密码
         if (!com.xiji.utils.PasswordUtils.matches(oldPassword, user.getPassword())) {
-            return ResultVo.error("旧密码错误");
+            return ResultVo.error(MsgUtils.get("user.old.password.incorrect"));
         }
 
         // 更新密码
@@ -459,9 +460,9 @@ public class MobileFamilyController extends BaseController {
         if (userService.updateById(user)) {
             // 修改密码成功后撤销全部refresh token（全端下线）
             refreshTokenService.revokeAll(String.valueOf(userId));
-            return ResultVo.success("密码修改成功");
+            return ResultVo.success(MsgUtils.get("user.password.change.success"));
         } else {
-            return ResultVo.error("密码修改失败");
+            return ResultVo.error(MsgUtils.get("user.password.change.failed"));
         }
     }
 
@@ -474,16 +475,16 @@ public class MobileFamilyController extends BaseController {
     public ResultVo exitFamily(HttpServletRequest request) {
         Long userId = getCurrentUserId(request);
         if (userId == null) {
-            return ResultVo.error("用户未登录");
+            return ResultVo.error(MsgUtils.get("common.user.not.login"));
         }
 
         User user = userService.getById(userId);
         if (user == null) {
-            return ResultVo.error("用户不存在");
+            return ResultVo.error(MsgUtils.get("common.user.not.exist"));
         }
         
         if (user.getCurrentFamilyId() == null) {
-            return ResultVo.error("您还没有选择家庭");
+            return ResultVo.error(MsgUtils.get("family.no.family.selected.exit"));
         }
         
         Long familyId = user.getCurrentFamilyId();
@@ -491,7 +492,7 @@ public class MobileFamilyController extends BaseController {
         // 检查是否为家庭管理员（管理员不能退出，需要先转移管理权）
         Integer role = familyMemberService.getMemberRole(familyId, userId);
         if (role != null && role == 1) {
-            return ResultVo.error("家庭管理员不能退出，请先转移管理权");
+            return ResultVo.error(MsgUtils.get("family.admin.cannot.exit"));
         }
 
         // 从家庭中移除用户
@@ -510,9 +511,9 @@ public class MobileFamilyController extends BaseController {
                 // 更新时间由MyBatis-Plus自动填充
                 userService.updateById(user);
             }
-            return ResultVo.success("已退出家庭");
+            return ResultVo.success(MsgUtils.get("family.exit.success"));
         } else {
-            return ResultVo.error("退出家庭失败");
+            return ResultVo.error(MsgUtils.get("family.exit.failed"));
         }
     }
     
@@ -525,11 +526,11 @@ public class MobileFamilyController extends BaseController {
     public ResultVo applyToJoinFamily(@Valid @RequestBody ApplyToJoinFamilyRequest request, HttpServletRequest httpRequest) {
         Long userId = getCurrentUserId(httpRequest);
         if (userId == null) {
-            return ResultVo.error("用户未登录");
+            return ResultVo.error(MsgUtils.get("common.user.not.login"));
         }
         
         if (request.getFamilyId() == null) {
-            return ResultVo.error("家庭ID不能为空");
+            return ResultVo.error(MsgUtils.get("family.id.required"));
         }
         
         Long familyId = request.getFamilyId();
@@ -538,25 +539,25 @@ public class MobileFamilyController extends BaseController {
         // 检查家庭是否存在
         Family family = familyService.getById(familyId);
         if (family == null) {
-            return ResultVo.error("家庭不存在");
+            return ResultVo.error(MsgUtils.get("family.not.exist"));
         }
         
         // 检查用户是否已经在家庭中
         User user = userService.getById(userId);
         if (user == null) {
-            return ResultVo.error("用户不存在");
+            return ResultVo.error(MsgUtils.get("common.user.not.exist"));
         }
         if (familyMemberService.isMemberOfFamily(familyId, userId)) {
-            return ResultVo.error("您已经是该家庭的成员");
+            return ResultVo.error(MsgUtils.get("family.application.already.member"));
         }
         
         try {
             boolean success = familyApplicationService.applyToJoinFamily(familyId, userId, note);
             if (success) {
-                return ResultVo.success("申请已提交，请等待审核");
+                return ResultVo.success(MsgUtils.get("family.application.submitted"));
             } else {
                 log.error("申请加入家庭失败，userId={}，familyId={}", userId, familyId);
-                return ResultVo.error("申请失败");
+                return ResultVo.error(MsgUtils.get("family.application.failed"));
             }
         } catch (RuntimeException e) {
             log.warn("申请加入家庭被拒绝，userId={}，familyId={}，reason={}", userId, familyId, e.getMessage());
@@ -573,12 +574,12 @@ public class MobileFamilyController extends BaseController {
     public ResultVo updateProfile(@Valid @RequestBody UpdateProfileRequest request, HttpServletRequest httpRequest) {
         Long userId = getCurrentUserId(httpRequest);
         if (userId == null) {
-            return ResultVo.error("用户未登录");
+            return ResultVo.error(MsgUtils.get("common.user.not.login"));
         }
 
         User user = userService.getById(userId);
         if (user == null) {
-            return ResultVo.error("用户不存在");
+            return ResultVo.error(MsgUtils.get("common.user.not.exist"));
         }
 
         if (StringUtils.isNotEmpty(request.getNickname())) {
@@ -596,9 +597,9 @@ public class MobileFamilyController extends BaseController {
         // 更新时间由MyBatis-Plus自动填充
         
         if (userService.updateById(user)) {
-            return ResultVo.success("更新成功");
+            return ResultVo.success(MsgUtils.get("common.update.success"));
         } else {
-            return ResultVo.error("更新失败");
+            return ResultVo.error(MsgUtils.get("common.update.failed"));
         }
     }
 }

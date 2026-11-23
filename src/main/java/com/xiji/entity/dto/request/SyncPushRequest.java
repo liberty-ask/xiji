@@ -19,14 +19,14 @@ public class SyncPushRequest {
     /**
      * 推送目标家庭ID
      */
-    @NotNull(message = "家庭ID不能为空")
+    @NotNull(message = "{validation.familyId.required}")
     private Long familyId;
 
     /**
      * 推送的记录列表
      */
     @Valid
-    @NotEmpty(message = "推送记录列表不能为空")
-    @Size(max = 500, message = "单次推送最多500条记录")
+    @NotEmpty(message = "{validation.records.notempty}")
+    @Size(max = 500, message = "{validation.records.max.size}")
     private List<SyncPushRecord> records;
 }

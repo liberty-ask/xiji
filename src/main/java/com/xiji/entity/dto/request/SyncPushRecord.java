@@ -20,43 +20,43 @@ public class SyncPushRecord {
     /**
      * 记录ID（客户端生成UUIDv7）
      */
-    @NotBlank(message = "记录ID不能为空")
-    @Size(max = 36, message = "记录ID长度不能超过36")
+    @NotBlank(message = "{validation.recordId.required}")
+    @Size(max = 36, message = "{validation.recordId.max.length}")
     private String id;
 
     /**
      * 版本号（LWW仲裁，高者胜）
      */
-    @NotNull(message = "版本号不能为空")
-    @PositiveOrZero(message = "版本号不能为负数")
+    @NotNull(message = "{validation.version.required}")
+    @PositiveOrZero(message = "{validation.version.nonnegative}")
     private Long version;
 
     /**
      * 更新时间（客户端毫秒时间戳，UTC）
      */
-    @NotNull(message = "更新时间不能为空")
-    @PositiveOrZero(message = "更新时间不能为负数")
+    @NotNull(message = "{validation.updatedAt.required}")
+    @PositiveOrZero(message = "{validation.updatedAt.nonnegative}")
     private Long updatedAt;
 
     /**
      * 墓碑标识：0-正常，1-已删除
      */
-    @NotNull(message = "墓碑标识不能为空")
-    @Min(value = 0, message = "墓碑标识只能为0或1")
-    @Max(value = 1, message = "墓碑标识只能为0或1")
+    @NotNull(message = "{validation.tombstone.required}")
+    @Min(value = 0, message = "{validation.tombstone.range}")
+    @Max(value = 1, message = "{validation.tombstone.range}")
     private Integer deleted;
 
     /**
      * AES-GCM nonce（base64编码）
      */
-    @NotBlank(message = "nonce不能为空")
-    @Size(max = 64, message = "nonce长度不能超过64")
+    @NotBlank(message = "{validation.nonce.required}")
+    @Size(max = 64, message = "{validation.nonce.max.length}")
     private String nonce;
 
     /**
      * 业务密文（base64编码，含record_type+业务JSON）
      */
-    @NotBlank(message = "密文不能为空")
-    @Size(max = 65536, message = "密文长度不能超过65536")
+    @NotBlank(message = "{validation.cipher.required}")
+    @Size(max = 65536, message = "{validation.cipher.max.length}")
     private String ciphertext;
 }

@@ -4,6 +4,7 @@ import com.aliyun.dysmsapi20170525.Client;
 import com.aliyun.dysmsapi20170525.models.SendSmsRequest;
 import com.aliyun.dysmsapi20170525.models.SendSmsResponse;
 import com.aliyun.teaopenapi.models.Config;
+import com.xiji.common.i18n.MsgUtils;
 import com.xiji.config.CustomConfig;
 import com.xiji.utils.RedisUtils;
 import com.xiji.utils.ValidationUtils;
@@ -51,7 +52,7 @@ public class SmsService {
         if (smsConfig == null || 
             smsConfig.getAccessKeyId() == null || 
             smsConfig.getAccessKeySecret() == null) {
-            throw new RuntimeException("阿里云短信配置不完整");
+            throw new RuntimeException(MsgUtils.get("sms.config.incomplete"));
         }
         
         Config config = new Config()

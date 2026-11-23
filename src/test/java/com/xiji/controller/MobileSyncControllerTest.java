@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.List;
+import java.util.Locale;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -109,6 +110,7 @@ class MobileSyncControllerTest {
 
         mockMvc.perform(post("/api/v1/sync/push")
                         .requestAttr("userId", 7L)
+                        .locale(Locale.SIMPLIFIED_CHINESE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(PUSH_BODY))
                 .andExpect(jsonPath("$.code").value(500))
@@ -120,6 +122,7 @@ class MobileSyncControllerTest {
     @Test
     void push_notLoggedIn_rejected() throws Exception {
         mockMvc.perform(post("/api/v1/sync/push")
+                        .locale(Locale.SIMPLIFIED_CHINESE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(PUSH_BODY))
                 .andExpect(jsonPath("$.code").value(500))
@@ -136,6 +139,7 @@ class MobileSyncControllerTest {
 
         mockMvc.perform(post("/api/v1/sync/push")
                         .requestAttr("userId", 7L)
+                        .locale(Locale.SIMPLIFIED_CHINESE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(jsonPath("$.code").value(500))
@@ -152,6 +156,7 @@ class MobileSyncControllerTest {
 
         mockMvc.perform(post("/api/v1/sync/push")
                         .requestAttr("userId", 7L)
+                        .locale(Locale.SIMPLIFIED_CHINESE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(jsonPath("$.code").value(500))
@@ -216,6 +221,7 @@ class MobileSyncControllerTest {
 
         mockMvc.perform(get("/api/v1/sync/pull")
                         .requestAttr("userId", 7L)
+                        .locale(Locale.SIMPLIFIED_CHINESE)
                         .param("familyId", "1"))
                 .andExpect(jsonPath("$.code").value(500))
                 .andExpect(jsonPath("$.message").value("无该家庭的访问权限"));

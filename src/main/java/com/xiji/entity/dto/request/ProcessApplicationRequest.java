@@ -12,10 +12,10 @@ import lombok.Data;
 @Data
 public class ProcessApplicationRequest {
 
-    @NotNull(message = "申请ID不能为空")
+    @NotNull(message = "{validation.applicationId.required}")
     private Long id; // Application ID
     
-    @NotBlank(message = "操作类型不能为空")
-    @Pattern(regexp = "^(approve|reject)$", message = "操作类型不正确，应为approve或reject")
+    @NotBlank(message = "{validation.action.required}")
+    @Pattern(regexp = "^(approve|reject)$", message = "{validation.action.pattern}")
     private String action; // "approve" or "reject"
 }

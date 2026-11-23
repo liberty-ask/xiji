@@ -3,6 +3,7 @@ package com.xiji.service;
 import com.aliyun.oss.OSS;
 import com.aliyun.oss.OSSClientBuilder;
 import com.aliyun.oss.model.PutObjectRequest;
+import com.xiji.common.i18n.MsgUtils;
 import com.xiji.config.CustomConfig;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,7 +32,7 @@ public class OssService {
             ossConfig.getEndpoint() == null ||
             ossConfig.getAccessKeyId() == null ||
             ossConfig.getAccessKeySecret() == null) {
-            throw new RuntimeException("阿里云OSS配置不完整");
+            throw new RuntimeException(MsgUtils.get("oss.config.incomplete"));
         }
 
         return new OSSClientBuilder().build(
@@ -50,7 +51,7 @@ public class OssService {
     public String uploadFile(MultipartFile file, String folder) {
         CustomConfig.OssConfig ossConfig = customConfig.getOss();
         if (ossConfig == null || ossConfig.getBucketName() == null) {
-            throw new RuntimeException("OSS配置不完整，缺少Bucket名称");
+            throw new RuntimeException(MsgUtils.get("oss.bucket.missing"));
         }
 
         OSS ossClient = null;
@@ -61,7 +62,7 @@ public class OssService {
             // 生成文件名：UUID + 原始文件名
             String originalFileName = file.getOriginalFilename();
             if (originalFileName == null || originalFileName.trim().isEmpty()) {
-                throw new IllegalArgumentException("文件名不能为空");
+                throw new IllegalArgumentException(MsgUtils.get("oss.file.name.required"));
             }
 
             // 获取文件扩展名
@@ -98,7 +99,8 @@ public class OssService {
             return objectKey;
         } catch (Exception e) {
             log.error("上传文件到OSS失败", e);
-            throw new RuntimeException("文件上传失败：" + e.getMessage(), e);
+            // 不在此处包装文案：由UploadController统一按upload.failed单层包装，避免双重拼接
+            throw new RuntimeException(e.getMessage(), e);
         } finally {
             if (ossClient != null) {
                 ossClient.shutdown();
@@ -114,7 +116,7 @@ public class OssService {
     public String buildFileUrl(String objectKey) {
         CustomConfig.OssConfig ossConfig = customConfig.getOss();
         if (ossConfig == null || ossConfig.getBucketName() == null) {
-            throw new RuntimeException("OSS配置不完整，缺少Bucket名称");
+            throw new RuntimeException(MsgUtils.get("oss.bucket.missing"));
         }
         return buildFileUrl(ossConfig, objectKey);
     }
@@ -173,7 +175,7 @@ public class OssService {
     public void deleteFile(String objectKey) {
         CustomConfig.OssConfig ossConfig = customConfig.getOss();
         if (ossConfig == null || ossConfig.getBucketName() == null) {
-            throw new RuntimeException("OSS配置不完整，缺少Bucket名称");
+            throw new RuntimeException(MsgUtils.get("oss.bucket.missing"));
         }
 
         OSS ossClient = null;
@@ -184,7 +186,7 @@ public class OssService {
             log.info("删除OSS文件成功，bucket={}，objectKey={}", bucketName, objectKey);
         } catch (Exception e) {
             log.error("删除OSS文件失败，objectKey={}", objectKey, e);
-            throw new RuntimeException("删除文件失败：" + e.getMessage(), e);
+            throw new RuntimeException(MsgUtils.get("oss.delete.failed", e.getMessage()), e);
         } finally {
             if (ossClient != null) {
                 ossClient.shutdown();
@@ -200,7 +202,7 @@ public class OssService {
     public com.aliyun.oss.model.OSSObject downloadFile(String objectKey) {
         CustomConfig.OssConfig ossConfig = customConfig.getOss();
         if (ossConfig == null || ossConfig.getBucketName() == null) {
-            throw new RuntimeException("OSS配置不完整，缺少Bucket名称");
+            throw new RuntimeException(MsgUtils.get("oss.bucket.missing"));
         }
 
         OSS ossClient = createOssClient();
@@ -210,7 +212,7 @@ public class OssService {
         } catch (Exception e) {
             ossClient.shutdown();
             log.error("从OSS下载文件失败，objectKey={}", objectKey, e);
-            throw new RuntimeException("下载文件失败：" + e.getMessage(), e);
+            throw new RuntimeException(MsgUtils.get("oss.download.failed", e.getMessage()), e);
         }
     }
 }

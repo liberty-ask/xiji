@@ -1,5 +1,6 @@
 package com.xiji.config.exception;
 
+import com.xiji.common.i18n.MsgUtils;
 import com.xiji.common.response.ResultVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -29,9 +30,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResultVo handleMethodArgumentNotValidException(MethodArgumentNotValidException ex) {
         FieldError fieldError = ex.getBindingResult().getFieldError();
-        String errorMessage = fieldError != null 
-            ? fieldError.getDefaultMessage() 
-            : "参数验证失败";
+        String errorMessage = fieldError != null
+            ? fieldError.getDefaultMessage()
+            : MsgUtils.get("common.validation.failed");
         log.warn("参数验证失败，message={}", errorMessage);
         return ResultVo.error(errorMessage);
     }
@@ -42,9 +43,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BindException.class)
     public ResultVo handleBindException(BindException ex) {
         FieldError fieldError = ex.getBindingResult().getFieldError();
-        String errorMessage = fieldError != null 
-            ? fieldError.getDefaultMessage() 
-            : "参数验证失败";
+        String errorMessage = fieldError != null
+            ? fieldError.getDefaultMessage()
+            : MsgUtils.get("common.validation.failed");
         log.warn("参数验证失败，message={}", errorMessage);
         return ResultVo.error(errorMessage);
     }
@@ -58,7 +59,7 @@ public class GlobalExceptionHandler {
         String errorMessage = violations.stream()
             .map(ConstraintViolation::getMessage)
             .findFirst()
-            .orElse("参数验证失败");
+            .orElse(MsgUtils.get("common.validation.failed"));
         log.warn("参数验证失败，message={}", errorMessage);
         return ResultVo.error(errorMessage);
     }
@@ -68,14 +69,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ResultVo> handleUnauthorizedException(UnauthorizedException ex) {
         log.warn("鉴权失败，status={}，message={}", ex.getStatus(), ex.getMessage());
         return ResponseEntity.status(ex.getStatus())
-                .body(ResultVo.error(ex.getStatus(), "用户没有权限访问：" + ex.getMessage()));
+                .body(ResultVo.error(ex.getStatus(), MsgUtils.get("permission.denied", ex.getMessage())));
     }
 
     @ExceptionHandler(Exception.class)
     public ResultVo error(Exception e) {
         log.error("系统异常", e);
         // 生产环境不返回详细异常信息
-        String message = "系统异常，请联系管理员";
+        String message = MsgUtils.get("common.system.error");
         // 开发环境可以返回详细错误信息
         if (log.isDebugEnabled()) {
             message += "：" + e.getMessage();

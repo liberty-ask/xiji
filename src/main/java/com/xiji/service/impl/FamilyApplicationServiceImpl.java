@@ -2,6 +2,7 @@ package com.xiji.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.xiji.common.i18n.MsgUtils;
 import com.xiji.entity.domain.FamilyApplication;
 import com.xiji.entity.domain.User;
 import com.xiji.mapper.FamilyApplicationMapper;
@@ -35,19 +36,19 @@ public class FamilyApplicationServiceImpl extends ServiceImpl<FamilyApplicationM
         // 检查用户是否已经在家庭中
         User user = userService.getById(userId);
         if (user == null) {
-            throw new RuntimeException("用户不存在");
+            throw new RuntimeException(MsgUtils.get("common.user.not.exist"));
         }
         if (familyMemberService.isMemberOfFamily(familyId, userId)) {
-            throw new RuntimeException("您已经是该家庭的成员");
+            throw new RuntimeException(MsgUtils.get("family.application.already.member"));
         }
-        
+
         // 检查是否已有待审核的申请
         LambdaQueryWrapper<FamilyApplication> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(FamilyApplication::getFamilyId, familyId)
                    .eq(FamilyApplication::getUserId, userId)
                    .eq(FamilyApplication::getStatus, 0);
         if (count(queryWrapper) > 0) {
-            throw new RuntimeException("您已经提交过申请，请等待审核");
+            throw new RuntimeException(MsgUtils.get("family.application.duplicate"));
         }
         
         // 创建申请
@@ -73,15 +74,15 @@ public class FamilyApplicationServiceImpl extends ServiceImpl<FamilyApplicationM
     public boolean processApplication(Long applicationId, Integer status) {
         FamilyApplication application = getById(applicationId);
         if (application == null) {
-            throw new RuntimeException("申请不存在");
+            throw new RuntimeException(MsgUtils.get("family.application.not.exist"));
         }
-        
+
         if (application.getStatus() != 0) {
-            throw new RuntimeException("申请已被处理");
+            throw new RuntimeException(MsgUtils.get("family.application.processed"));
         }
-        
+
         if (status != 1 && status != 2) {
-            throw new RuntimeException("状态参数不正确");
+            throw new RuntimeException(MsgUtils.get("family.application.status.invalid"));
         }
         
         application.setStatus(status);

@@ -1,10 +1,10 @@
 package com.xiji.filter;
 
+import com.xiji.common.i18n.MsgUtils;
 import com.xiji.utils.JwtUtils;
 import com.google.gson.Gson;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.*;
-import jakarta.servlet.annotation.WebFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -15,10 +15,10 @@ import java.io.IOException;
 /**
  * 登录检查过滤器
  * 鉴权通过后将userId/username写入request attribute，后续统一从attribute读取（全局仅此一处解析token）
+ * 经WebMvcConfiguration以FilterRegistrationBean注册（order=10，先由LocaleFilter写入请求语言）
  * @author liberty
  */
 @Slf4j
-@WebFilter(filterName = "LoginCheckFilter", urlPatterns = "/*")
 public class LoginCheckFilter implements Filter {
 
     // 白名单路径，不需要登录验证
@@ -86,10 +86,10 @@ public class LoginCheckFilter implements Filter {
             log.warn("请求缺少JWT令牌，URI={}", uri);
         }
 
-        //JWT令牌验证失败或缺失，返回HTTP 401 + body code=401
+        //JWT令牌验证失败或缺失，返回HTTP 401 + body code=401（文案按请求语言翻译）
         response.setContentType("application/json;charset=utf-8");
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-        response.getWriter().write(GSON.toJson(ResultVo.error(401, "请先登录")));
+        response.getWriter().write(GSON.toJson(ResultVo.error(401, MsgUtils.get("common.please.login"))));
     }
 
     /**

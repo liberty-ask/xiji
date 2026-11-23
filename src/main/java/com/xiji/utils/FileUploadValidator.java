@@ -1,5 +1,6 @@
 package com.xiji.utils;
 
+import com.xiji.common.i18n.MsgUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -116,42 +117,42 @@ public class FileUploadValidator {
      */
     public static String validateFile(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            return "文件为空";
+            return MsgUtils.get("upload.file.empty");
         }
-        
+
         // 检查文件大小
         if (file.getSize() > MAX_FILE_SIZE) {
-            return "文件大小不能超过50MB";
+            return MsgUtils.get("upload.file.too.large");
         }
-        
+
         String originalFileName = file.getOriginalFilename();
         if (originalFileName.trim().isEmpty()) {
-            return "文件名不能为空";
+            return MsgUtils.get("upload.file.name.required");
         }
-        
+
         // 防止路径遍历攻击
         if (originalFileName.contains("..") || originalFileName.contains("/") || originalFileName.contains("\\")) {
-            return "文件名包含非法字符";
+            return MsgUtils.get("upload.file.name.invalid");
         }
-        
+
         // 获取文件扩展名
         String extension = getFileExtension(originalFileName);
         if (extension == null || extension.isEmpty()) {
-            return "文件没有扩展名";
+            return MsgUtils.get("upload.file.no.extension");
         }
-        
+
         extension = extension.toLowerCase();
-        
+
         // 检查是否为禁止的文件类型
         if (FORBIDDEN_EXTENSIONS.contains(extension)) {
             log.warn("禁止上传的文件类型，extension={}", extension);
-            return "不允许上传此类型的文件";
+            return MsgUtils.get("upload.file.type.forbidden");
         }
-        
+
         // 检查是否为允许的文件类型
         if (!ALLOWED_EXTENSIONS.contains(extension)) {
             log.warn("不支持的文件类型，extension={}", extension);
-            return "不支持的文件类型：" + extension;
+            return MsgUtils.get("upload.file.type.unsupported", extension);
         }
         
         // 检查MIME类型（如果可能被伪造，这里作为辅助验证）

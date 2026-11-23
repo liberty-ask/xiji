@@ -10,6 +10,6 @@ import lombok.Data;
 @Data
 public class SwitchFamilyRequest {
 
-    @NotNull(message = "家庭ID不能为空")
+    @NotNull(message = "{validation.familyId.required}")
     private Long familyId;
 }

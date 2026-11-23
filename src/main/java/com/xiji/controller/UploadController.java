@@ -1,5 +1,6 @@
 package com.xiji.controller;
 
+import com.xiji.common.i18n.MsgUtils;
 import com.xiji.common.response.ResultVo;
 import com.xiji.config.CustomConfig;
 import com.xiji.service.OssService;
@@ -63,7 +64,7 @@ public class UploadController {
             if (ossConfig == null || ossConfig.getEndpoint() == null ||
                 ossConfig.getAccessKeyId() == null || ossConfig.getAccessKeySecret() == null ||
                 ossConfig.getBucketName() == null) {
-                return ResultVo.error("OSS配置不完整");
+                return ResultVo.error(MsgUtils.get("upload.oss.config.incomplete"));
             }
             
             // 使用OSS上传
@@ -75,10 +76,10 @@ public class UploadController {
             log.info("文件上传OSS成功，fileName={}，objectKey={}，url={}", 
                 file.getOriginalFilename(), objectKey, fileUrl);
             
-            return ResultVo.success("文件上传成功", fileUrl);
+            return ResultVo.success(MsgUtils.get("upload.success"), fileUrl);
         } catch (Exception ex) {
             log.error("文件上传失败，fileName={}", file.getOriginalFilename(), ex);
-            return ResultVo.error("文件上传失败：" + ex.getMessage());
+            return ResultVo.error(MsgUtils.get("upload.failed", ex.getMessage()));
         }
     }
 }

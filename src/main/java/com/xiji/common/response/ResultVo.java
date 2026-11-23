@@ -1,5 +1,6 @@
 package com.xiji.common.response;
 
+import com.xiji.common.i18n.MsgUtils;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -19,7 +20,7 @@ public class ResultVo {
     public static ResultVo success() {
         ResultVo resultVo = new ResultVo();
         resultVo.setCode(200);
-        resultVo.setMessage("请求成功");
+        resultVo.setMessage(MsgUtils.get("common.success"));
         return resultVo;
     }
 
@@ -45,7 +46,7 @@ public class ResultVo {
     public static ResultVo error() {
         ResultVo resultVo = new ResultVo();
         resultVo.setCode(500);
-        resultVo.setMessage("请求失败");
+        resultVo.setMessage(MsgUtils.get("common.error"));
         return resultVo;
     }
 

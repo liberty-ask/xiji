@@ -11,6 +11,6 @@ import lombok.Data;
 @Data
 public class SendSmsCodeRequest {
     
-    @NotBlank(message = "手机号不能为空")
+    @NotBlank(message = "{validation.phone.required}")
     private String phone;
 }
