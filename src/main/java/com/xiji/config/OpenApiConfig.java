@@ -37,9 +37,9 @@ public class OpenApiConfig {
 
         return new OpenAPI()
                 .info(new Info()
-                        .title("家庭财务管理系统 API 文档")
-                        .description("家庭财务管理系统接口文档，提供用户管理、交易记录、分类管理等功能")
-                        .version("1.0.0")
+                        .title("玺记 Xiji API 文档")
+                        .description("玺记（Xiji）家庭记账应用服务端接口：手机号认证、家庭与成员管理、端到端加密同步中转、文件上传。服务端不存储明文账单。")
+                        .version("2.0.0")
                         .contact(new Contact()
                                 .name("liberty")
                                 .email(""))

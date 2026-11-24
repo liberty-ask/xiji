@@ -153,8 +153,6 @@ CREATE TABLE `sync_records` (
 -- ALTER TABLE `family_member` ADD CONSTRAINT `fk_family_member_user` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 -- ALTER TABLE `family_application` ADD CONSTRAINT `fk_family_application_family` FOREIGN KEY (`family_id`) REFERENCES `family` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 -- ALTER TABLE `family_application` ADD CONSTRAINT `fk_family_application_user` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
--- ALTER TABLE `transactions` ADD CONSTRAINT `fk_transactions_family` FOREIGN KEY (`family_id`) REFERENCES `family` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
--- ALTER TABLE `transactions` ADD CONSTRAINT `fk_transactions_category` FOREIGN KEY (`category_id`) REFERENCES `category` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 -- ALTER TABLE `user` ADD CONSTRAINT `fk_user_current_family` FOREIGN KEY (`current_family_id`) REFERENCES `family` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- ============================================
